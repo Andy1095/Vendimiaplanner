@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VendimiaPlanner-GPT: Planificación Predictiva de Personal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb; /* Fondo muy claro */
+        }
+        .container {
+            max-width: 1300px;
+        }
+        /* Colores: Inspiración en el vino y los datos */
+        .primary-color { background-color: #7b2447; } /* Rojo Burdeos/Vino */
+        .primary-text { color: #7b2447; }
+        .alert-bg { background-color: #fef2f2; border-color: #f87171; } /* Rojo de alerta suave */
+        .alert-text { color: #dc2626; } /* Rojo fuerte */
+        .success-bg { background-color: #ecfdf5; border-color: #34d399; } /* Verde de éxito suave */
+        .success-text { color: #059669; }
+        
+        .card {
+            border-radius: 1rem;
+            transition: transform 0.3s ease-in-out;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            border-top: 5px solid #7b2447; /* Borde superior temático */
+        }
+        .btn-primary {
+            background-color: #7b2447; 
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .btn-primary:hover {
+            background-color: #5d1c36;
+            transform: translateY(-1px);
+        }
+        .scenario-box {
+            min-height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            text-align: center;
+        }
+        .scenario-expected { background-color: #f3f4f6; border: 2px solid #a1a1aa; } /* Gris normal */
+        .scenario-optimistic { background-color: #dcfce7; border: 2px solid #10b981; } /* Verde claro */
+        .scenario-caution { background-color: #fee2e2; border: 2px solid #ef4444; } /* Rojo claro */
+        
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        .llm-executive {
+            white-space: pre-wrap;
+            background-color: #fff7ed; /* Beige muy suave para IA */
+            border-left: 5px solid #f97316; /* Naranja/Ámbar de inteligencia Ejecutiva */
+        }
+
+        .llm-agronomist {
+            white-space: pre-wrap;
+            background-color: #f0fff4; /* Verde muy suave para Agronomía */
+            border-left: 5px solid #10b981; /* Verde esmeralda para Agronomía */
+        }
+
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="container mx-auto">
+        <!-- Header: VendimiaPlanner-GPT Identity -->
+        <header class="text-center mb-10 p-8 primary-color rounded-xl shadow-lg">
+            <h1 class="text-4xl font-extrabold text-white mb-2">
+                VendimiaPlanner-GPT <span class="text-xl font-normal opacity-75"> | Estratega Predictivo</span>
+            </h1>
+            <p class="text-gray-200 font-light text-lg">Anticipación de la Demanda de Mano de Obra para la Cosecha.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Columna Izquierda: Input de Parámetros -->
+            <div class="lg:col-span-1">
+                <div class="bg-white p-6 card mb-6">
+                    <h2 class="text-2xl font-semibold mb-6 primary-text">Parámetros de Entrada</h2>
+                    
+                    <div class="space-y-4">
+                        <div class="p-3 bg-gray-50 rounded-lg">
+                            <label for="hectares" class="block text-sm font-medium text-gray-700">1. Hectáreas Totales a Cosechar (Ha)</label>
+                            <input type="number" id="hectares" value="150" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm p-2 text-lg focus:ring-red-500 focus:border-red-500" min="1" max="500">
+                        </div>
+
+                        <div class="p-3 bg-gray-50 rounded-lg">
+                            <label for="yield" class="block text-sm font-medium text-gray-700">2. Rendimiento Estimado (Ton/Ha)</label>
+                            <input type="number" id="yield" value="9" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm p-2 text-lg focus:ring-red-500 focus:border-red-500" min="1" max="20">
+                        </div>
+
+                        <div class="p-3 bg-gray-50 rounded-lg">
+                            <label for="harvestWeeks" class="block text-sm font-medium text-gray-700">3. Duración Estimada de la Vendimia (Semanas)</label>
+                            <input type="number" id="harvestWeeks" value="6" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm p-2 text-lg focus:ring-red-500 focus:border-red-500" min="1" max="12">
+                        </div>
+
+                        <div class="p-3 bg-gray-50 rounded-lg">
+                            <label for="currentCapacity" class="block text-sm font-medium text-gray-700">4. Capacidad de Personal Actual (Trabajadores ya contratados)</label>
+                            <input type="number" id="currentCapacity" value="15" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm p-2 text-lg focus:ring-red-500 focus:border-red-500" min="0" max="100">
+                        </div>
+                    </div>
+
+                    <!-- El botón ahora solo llama a la función maestra 'runAllAnalysis' -->
+                    <button onclick="runAllAnalysis();" id="analyzeButton" class="w-full mt-8 px-4 py-3 text-white font-bold rounded-lg btn-primary shadow-lg">
+                        <span id="buttonText">CALCULAR Y GENERAR ESTRATEGIA</span>
+                    </button>
+                    
+                    <div id="loadingIndicator" class="hidden text-center p-3 mt-4 feature-box rounded-lg">
+                        <div class="animate-spin inline-block w-5 h-5 border-3 border-red-500 border-t-transparent rounded-full mr-2"></div>
+                        <span class="text-sm text-gray-800 font-medium">Calculando predicciones...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Columna Central y Derecha: Resultados -->
+            <div class="lg:col-span-2">
+                
+                <!-- ALERTA / RESUMEN EJECUTIVO RÁPIDO -->
+                <div id="alertBox" class="p-5 mb-6 rounded-xl border-l-4 alert-bg border-red-500 hidden">
+                    <!-- Contenido de la alerta se inyecta aquí -->
+                </div>
+
+                <div class="bg-white p-6 card mb-6">
+                    <h2 class="text-2xl font-semibold mb-4 primary-text">1. Proyección de Necesidades de Personal (Semanales)</h2>
+                    <p class="text-sm text-gray-500 mb-6">Basado en una productividad promedio histórica de **8.0 Toneladas por trabajador por semana** (supuesto base). </p>
+                    
+                    <div class="grid grid-cols-3 gap-4" id="scenarioGrid">
+                        <!-- ESCENARIO 1: ESPERADO -->
+                        <div class="scenario-box scenario-expected">
+                            <h3 class="text-xl font-bold text-gray-800">Escenario Esperado</h3>
+                            <p class="text-sm text-gray-600">Basado en datos históricos.</p>
+                            <div class="mt-3">
+                                <span id="expectedWorkers" class="text-4xl font-extrabold primary-text">0</span>
+                                <span class="text-lg text-gray-600"> Trabajadores/Semana</span>
+                            </div>
+                        </div>
+
+                        <!-- ESCENARIO 2: OPTIMISTA -->
+                        <div class="scenario-box scenario-optimistic">
+                            <h3 class="text-xl font-bold text-gray-800">Escenario Optimista (+10%)</h3>
+                            <p class="text-sm text-gray-600">Mayor eficiencia o clima favorable.</p>
+                            <div class="mt-3">
+                                <span id="optimisticWorkers" class="text-4xl font-extrabold text-green-700">0</span>
+                                <span class="text-lg text-gray-600"> Trabajadores/Semana</span>
+                            </div>
+                        </div>
+
+                        <!-- ESCENARIO 3: PRECAUCIÓN -->
+                        <div class="scenario-box scenario-caution">
+                            <h3 class="text-xl font-bold text-gray-800">Escenario Precaución (-25%)</h3>
+                            <p class="text-sm text-gray-600">Rendimiento bajo, ausentismo o logística compleja.</p>
+                            <div class="mt-3">
+                                <span id="cautionWorkers" class="text-4xl font-extrabold alert-text">0</span>
+                                <span class="text-lg text-gray-600"> Trabajadores/Semana</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- SECTION 4: LLM GENERATED EXECUTIVE SUMMARY -->
+                <div class="bg-white p-6 card mb-6">
+                    <h2 class="text-xl font-semibold mb-3 primary-text flex items-center">
+                        <span class="mr-2">4. Resumen Ejecutivo Estratégico ✨ (Generado por IA)</span>
+                        <div id="llmLoadingExecutive" class="hidden animate-spin inline-block w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full"></div>
+                    </h2>
+                    <div id="llmSummaryOutput" class="text-gray-800 text-base p-4 mt-2 llm-executive rounded-lg min-h-[150px]">
+                        <p class="text-gray-500 italic">El Resumen Estratégico para la Dirección aparecerá aquí tras el cálculo.</p>
+                    </div>
+                </div>
+
+                <!-- NEW SECTION 5: LLM GENERATED AGRONOMIST ANALYSIS -->
+                <div class="bg-white p-6 card mb-6">
+                    <h2 class="text-xl font-semibold mb-3 primary-text flex items-center">
+                        <span class="mr-2">5. Análisis de Viabilidad Agronómica 🍇 (Ingeniero Agrónomo)</span>
+                        <div id="llmLoadingAgronomist" class="hidden animate-spin inline-block w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full"></div>
+                    </h2>
+                    <div id="llmAgronomistOutput" class="text-gray-800 text-base p-4 mt-2 llm-agronomist rounded-lg min-h-[150px]">
+                        <p class="text-gray-500 italic">La evaluación de riesgos de calidad y logística por el Ingeniero Agrónomo aparecerá aquí.</p>
+                    </div>
+                </div>
+
+                <!-- DETALLE TÉCNICO Y RECOMENDACIÓN OPERATIVA (Now sections 2 and 3) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Detalle Técnico -->
+                    <div class="bg-white p-6 card">
+                        <h2 class="text-xl font-semibold mb-3 primary-text">2. Detalle Técnico y Lógica de Cálculo</h2>
+                        <div id="technicalDetail" class="text-gray-700 text-sm space-y-2">
+                            <p>Presione **CALCULAR** para iniciar el análisis.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Recomendación Operativa -->
+                    <div class="bg-white p-6 card">
+                        <h2 class="text-xl font-semibold mb-3 primary-text">3. Recomendación Operativa (Acción Sugerida)</h2>
+                        <div id="recommendation" class="text-gray-700 text-sm space-y-2">
+                            <p>Presione **CALCULAR** para recibir la acción sugerida.</p>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTES DE API Y MODELO (GEMINI INTEGRATION) ---
+        // La clave API se deja vacía y el entorno de ejecución la inyectará.
+        const apiKey = ""; 
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        
+        // System Prompt 1: Estratega Ejecutivo (RRHH/Finanzas)
+        const EXECUTIVE_SYSTEM_PROMPT = `Eres VendimiaPlanner-GPT, un asistente híbrido entre RRHH y Producción especializado en planificación predictiva de mano de obra para vendimias. Tu audiencia son líderes de RRHH y la Dirección. Genera un Resumen Ejecutivo profesional y conciso de no más de 120 palabras. Justifica la necesidad de personal basándose en los datos, explica el riesgo (déficit o excedente) en términos de impacto operativo y financiero, y usa jerga empresarial clara. No incluyas el cálculo matemático técnico, solo la visión de negocio.`;
+        
+        // System Prompt 2: Ingeniero Agrónomo/Consultor de Viñedos
+        const AGRONOMIST_SYSTEM_PROMPT = `Eres un Ingeniero Agrónomo y Consultor de Viñedos de alta experiencia. Tu tarea es analizar la planificación de vendimia enfocándote en el impacto en la calidad de la uva y el riesgo operativo del viñedo. Basado en los datos de hectáreas, rendimiento y duración de la cosecha, genera un análisis cualitativo y técnico (no más de 120 palabras). Señala riesgos de maduración, estrés hídrico o logístico (ej: embotellamiento en recepción de uva) si el plan es demasiado largo o corto, y ofrece una recomendación agronómica clave.`;
+
+        // --- CONSTANTES Y SUPUESTOS BASE DEL MODELO (SIMULADO) ---
+        // Este valor simula la productividad histórica media del modelo de IA.
+        const TONNES_PER_WORKER_PER_WEEK = 8.0; 
+
+        /**
+         * Maneja las llamadas a la API de Gemini con lógica de reintento.
+         */
+        async function fetchGeminiContent(userQuery, systemPrompt, outputElementId, loadingIndicatorId) {
+            const outputElement = document.getElementById(outputElementId);
+            const loadingIndicator = document.getElementById(loadingIndicatorId);
+            
+            // Mostrar indicador de carga específico de la IA
+            loadingIndicator.classList.remove('hidden');
+            outputElement.innerHTML = `<p class="text-gray-600 italic">Generando análisis con IA. Espere por favor...</p>`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            const maxRetries = 3;
+            let lastError = null;
+
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API returned status ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (text) {
+                        outputElement.innerHTML = `<p>${text}</p>`;
+                        loadingIndicator.classList.add('hidden');
+                        return; // Éxito
+                    } else {
+                        throw new Error("API response text was empty or malformed.");
+                    }
+                } catch (error) {
+                    lastError = error;
+                    if (i < maxRetries - 1) {
+                        const delay = Math.pow(2, i) * 1000; // 1s, 2s, 4s (Retardo exponencial)
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+            }
+
+            // Fallback en caso de error
+            outputElement.innerHTML = `<p class="text-red-600 font-medium">Error de conexión con la IA. No se pudo generar el análisis. Causa: ${lastError ? lastError.message : 'Error desconocido'}.</p>`;
+            loadingIndicator.classList.add('hidden');
+            
+        }
+
+        /**
+         * Genera el Resumen Ejecutivo Estratégico (Gemini 1).
+         */
+        async function generateExecutiveSummary() {
+            const hectares = parseFloat(document.getElementById('hectares').value);
+            const yieldRate = parseFloat(document.getElementById('yield').value);
+            const currentCapacity = parseFloat(document.getElementById('currentCapacity').value);
+            const harvestWeeks = parseFloat(document.getElementById('harvestWeeks').value);
+            
+            const totalTonnes = hectares * yieldRate; 
+            const expectedWorkers = totalTonnes / TONNES_PER_WORKER_PER_WEEK / harvestWeeks;
+            const cautionWorkers = expectedWorkers * 1.25;
+            const delta = expectedWorkers - currentCapacity;
+            
+            let recommendationType;
+            if (delta > 5) {
+                recommendationType = `ACCIÓN CRÍTICA: Contratación inmediata de ${Math.ceil(delta)} trabajadores por semana.`;
+            } else if (delta > 0) {
+                recommendationType = `ACCIÓN MENOR: Reforzar el buffer de ausentismo con ${Math.ceil(delta)} trabajadores.`;
+            } else {
+                recommendationType = `ESTRATEGIA DE OPTIMIZACIÓN: Reducción de costos por ${Math.ceil(Math.abs(delta))} trabajadores excedentes.`;
+            }
+
+            const userQuery = `Los cálculos predictivos arrojaron los siguientes datos clave:
+- Producción Total Estimada: ${totalTonnes.toFixed(0)} Toneladas.
+- Personal Esperado Requerido (por semana): ${Math.ceil(expectedWorkers)} trabajadores.
+- Personal en Escenario Precaución (Peor Caso): ${Math.ceil(cautionWorkers)} trabajadores.
+- Capacidad Actual Contratada: ${currentCapacity} trabajadores.
+- Déficit/Excedente (Delta): ${delta.toFixed(1)} trabajadores.
+- Recomendación Operativa Clave: ${recommendationType}`;
+
+            await fetchGeminiContent(userQuery, EXECUTIVE_SYSTEM_PROMPT, 'llmSummaryOutput', 'llmLoadingExecutive');
+        }
+
+        /**
+         * Genera el Análisis de Viabilidad Agronómica (Gemini 2).
+         */
+        async function generateAgronomistAnalysis() {
+            const hectares = parseFloat(document.getElementById('hectares').value);
+            const yieldRate = parseFloat(document.getElementById('yield').value);
+            const harvestWeeks = parseFloat(document.getElementById('harvestWeeks').value);
+            const totalTonnes = hectares * yieldRate; 
+            const tonnesPerDay = totalTonnes / (harvestWeeks * 5); // Suponiendo 5 días laborables a la semana.
+            
+            const userQuery = `Analiza la viabilidad agronómica y logística de la siguiente planificación:
+- Hectáreas Totales: ${hectares} Ha.
+- Rendimiento Estimado: ${yieldRate} Toneladas/Ha.
+- Producción Total: ${totalTonnes.toFixed(0)} Toneladas.
+- Duración Prevista de la Cosecha: ${harvestWeeks} Semanas.
+- Tasa de Cosecha Diaria Promedio (simulada): ${tonnesPerDay.toFixed(1)} Toneladas/Día.
+Evalúa el riesgo de que el plan de ${harvestWeeks} semanas sea demasiado largo (riesgo de sobre-maduración o daño climático) o demasiado corto (riesgo de embotellamiento en bodega).`;
+
+            await fetchGeminiContent(userQuery, AGRONOMIST_SYSTEM_PROMPT, 'llmAgronomistOutput', 'llmLoadingAgronomist');
+        }
+
+
+        /**
+         * Dibuja la alerta en la parte superior del dashboard (Resumen Ejecutivo Rápido).
+         * @param {string} type 'deficit' o 'surplus'
+         * @param {number} delta Diferencia de personal (positiva si es déficit, negativa si es excedente).
+         */
+        function drawAlert(type, delta) {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.classList.remove('hidden', 'alert-bg', 'success-bg', 'border-red-500', 'border-green-500');
+            let icon, title, message;
+
+            if (type === 'deficit') {
+                alertBox.classList.add('alert-bg', 'border-red-500');
+                icon = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 inline alert-text mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.398 16c-.77 1.333.192 3 1.732 3z" /></svg>`;
+                title = `<span class="font-bold alert-text">ALERTA CRÍTICA OPERATIVA: Déficit de ${Math.ceil(delta)} Trabajadores.</span>`;
+                message = `<p class="text-sm text-gray-700">Dotación insuficiente bajo escenario esperado. Ver Resumen Estratégico (4) y Análisis Agronómico (5).</p>`;
+            } else {
+                alertBox.classList.add('success-bg', 'border-green-500');
+                icon = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 inline success-text mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+                title = `<span class="font-bold success-text">CAPACIDAD ÓPTIMA: Dotación asegurada.</span>`;
+                message = `<p class="text-sm text-gray-700">La dotación actual cubre el Escenario Esperado con excedente. Ver Resumen Estratégico (4) y Análisis Agronómico (5).</p>`;
+            }
+
+            alertBox.innerHTML = `
+                <div class="flex items-center">
+                    ${icon}
+                    <div>
+                        <p class="text-base">${title}</p>
+                        ${message}
+                    </div>
+                </div>
+            `;
+        }
+
+
+        /**
+         * Función principal que ejecuta los cálculos y actualiza el dashboard.
+         * NOTA: Esta función NO toca el estado final del botón.
+         */
+        function calculateScenarios() {
+            const hectares = parseFloat(document.getElementById('hectares').value);
+            const yieldRate = parseFloat(document.getElementById('yield').value);
+            const harvestWeeks = parseFloat(document.getElementById('harvestWeeks').value);
+            const currentCapacity = parseFloat(document.getElementById('currentCapacity').value);
+            
+            const loadingIndicator = document.getElementById('loadingIndicator');
+
+            if (isNaN(hectares) || isNaN(yieldRate) || isNaN(harvestWeeks) || isNaN(currentCapacity) || hectares <= 0 || yieldRate <= 0 || harvestWeeks <= 0) {
+                document.getElementById('alertBox').classList.remove('hidden');
+                document.getElementById('alertBox').innerHTML = `<div class="p-4 alert-bg border-l-4 border-red-500 text-sm text-gray-700"><span class="font-bold alert-text">Error de Datos:</span> Asegúrese de que todos los campos sean números válidos y mayores a cero.</div>`;
+                loadingIndicator.classList.add('hidden');
+                return false; // Indicador de error en cálculo local
+            }
+
+            // --- UI State Management (Inicio de cálculo local) ---
+            loadingIndicator.classList.remove('hidden');
+            document.getElementById('alertBox').classList.add('hidden');
+            
+            // --- 1. CÁLCULO DE REQUERIMIENTOS ---
+            const totalTonnes = hectares * yieldRate; // Toneladas Totales
+            const manWeeksTotal = totalTonnes / TONNES_PER_WORKER_PER_WEEK; // Semanas-hombre totales requeridas
+            
+            // Necesidad de personal semanal (Escenario Esperado)
+            const expectedWorkers = manWeeksTotal / harvestWeeks;
+            
+            // Escenarios:
+            const optimisticWorkers = expectedWorkers * 0.90; // +10% eficiencia
+            const cautionWorkers = expectedWorkers * 1.25; // -25% eficiencia (requiere 25% más personal)
+            
+            // --- 2. ACTUALIZACIÓN DE DASHBOARD ---
+            document.getElementById('expectedWorkers').textContent = Math.ceil(expectedWorkers);
+            document.getElementById('optimisticWorkers').textContent = Math.ceil(optimisticWorkers);
+            document.getElementById('cautionWorkers').textContent = Math.ceil(cautionWorkers);
+            
+            // --- 3. ALERTA / RESUMEN EJECUTIVO RÁPIDO ---
+            const delta = expectedWorkers - currentCapacity;
+            
+            if (delta > 0) {
+                drawAlert('deficit', delta);
+            } else {
+                drawAlert('surplus', delta);
+            }
+
+            // --- 4. DETALLE TÉCNICO Y LÓGICA ---
+            document.getElementById('technicalDetail').innerHTML = `
+                <p class="text-base font-semibold">Supuestos Base:</p>
+                <ul class="list-disc list-inside ml-4 text-sm space-y-1">
+                    <li>**Productividad Base (Feature Histórico):** ${TONNES_PER_WORKER_PER_WEEK} Toneladas / trabajador-semana.</li>
+                    <li>**Carga de Trabajo:** ${totalTonnes.toFixed(0)} Toneladas Totales / ${harvestWeeks} Semanas.</li>
+                    <li>**Fórmula Base:** (Ton. Totales / Productividad Base) / Semanas de Vendimia.</li>
+                    <li>**Riesgo de Déficit:** Se activa si Trabajadores Esperados > Capacidad Actual (${currentCapacity}).</li>
+                </ul>
+                <p class="text-base font-semibold mt-3">Cálculo de Scenarios:</p>
+                <ul class="list-disc list-inside ml-4 text-sm space-y-1">
+                    <li>**Esperado:** ${Math.ceil(expectedWorkers)} trabajadores (Cálculo directo del modelo).</li>
+                    <li>**Optimista:** ${Math.ceil(optimisticWorkers)} trabajadores (Simula 10% de mejora en productividad/clima).</li>
+                    <li>**Precaución:** ${Math.ceil(cautionWorkers)} trabajadores (Simula 25% de peor caso: ausentismo, logística, etc.).</li>
+                </ul>
+            `;
+
+            // --- 5. RECOMENDACIÓN OPERATIVA (Regla dura) ---
+            let recommendationText;
+            if (delta > 5) {
+                recommendationText = `
+                    <p class="text-base font-semibold text-red-700">¡Acción Inmediata Requerida!</p>
+                    <p>El déficit crítico de **${Math.ceil(delta)}** trabajadores por semana requiere la activación inmediata del Plan B de Contratación. Recomendamos lanzar una campaña de RRHH focalizada en municipios cercanos a los viñedos para asegurar la cobertura antes de la Semana 1 de cosecha.</p>
+                    <p class="mt-2 text-xs text-gray-500">Considerar también un presupuesto extra para cubrir horas extras y bonificaciones logísticas en el **Portón Sur** (punto débil histórico).</p>
+                `;
+            } else if (delta > 0 && delta <= 5) {
+                recommendationText = `
+                    <p class="text-base font-semibold text-orange-600">Alerta Menor: Refuerzo de Buffer</p>
+                    <p>El déficit menor de **${Math.ceil(delta)}** trabajadores puede gestionarse. Recomendamos **NO** contratar de inmediato, sino asignar ese número como un **Buffer de Ausentismo** (contratación por demanda) y enfocarse en capacitar a las cuadrillas ya existentes para mejorar la productividad en un 5%.</p>
+                `;
+            } else {
+                recommendationText = `
+                    <p class="text-base font-semibold text-green-700">Estrategia de Optimización</p>
+                    <p>Dado el excedente de personal, recomendamos optimizar los costos. Puede considerar reducir la contratación en **${Math.ceil(Math.abs(delta))}** trabajadores, o bien reasignar este excedente a tareas de pre-vendimia (mantenimiento de equipos) para asegurar la fluidez operativa, minimizando el riesgo de costos extra.</p>
+                `;
+            }
+
+            document.getElementById('recommendation').innerHTML = recommendationText;
+
+            // Ocultar indicador local. La carga general la maneja runAllAnalysis()
+            loadingIndicator.classList.add('hidden');
+            
+            return true; // Indicador de éxito en cálculo local
+        }
+
+        /**
+         * Función maestra que controla todo el flujo, incluyendo la gestión del botón.
+         */
+        async function runAllAnalysis() {
+            const analyzeButton = document.getElementById('analyzeButton');
+            const buttonTextSpan = document.getElementById('buttonText');
+
+            // 1. Deshabilitar el botón y mostrar estado inicial de carga
+            analyzeButton.disabled = true;
+            buttonTextSpan.textContent = 'Calculando...';
+
+            // Ejecutar el cálculo local (sincrónico/simulado-async)
+            if (!calculateScenarios()) {
+                // Si calculateScenarios retorna false (error en data), re-habilitar y salir
+                analyzeButton.disabled = false;
+                buttonTextSpan.textContent = 'CALCULAR Y GENERAR ESTRATEGIA';
+                return;
+            }
+
+            // 2. Ejecutar las llamadas a la IA (asíncronas)
+            const analysisPromises = [
+                generateExecutiveSummary(),
+                generateAgronomistAnalysis()
+            ];
+
+            // 3. Esperar que ambas terminen
+            await Promise.all(analysisPromises);
+            
+            // 4. Re-habilitar el botón y actualizar texto final
+            analyzeButton.disabled = false;
+            buttonTextSpan.textContent = 'CÁLCULO COMPLETADO';
+            
+            // Pequeño retraso para que el usuario vea 'COMPLETADO' antes de volver al texto original
+            setTimeout(() => { 
+                buttonTextSpan.textContent = 'CALCULAR Y GENERAR ESTRATEGIA';
+            }, 1000);
+        }
+
+
+        // Ejecutar el análisis inicial al cargar la página para poblar el dashboard.
+        window.onload = runAllAnalysis;
+    </script>
+</body>
+</html>
